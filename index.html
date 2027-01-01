@@ -132,6 +132,7 @@ dialog :focus-visible{outline-color:#c81e3a}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
 #cs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 16px;margin-top:8px}#cs div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 select{width:100%;min-height:44px;font-size:16px;padding:8px;border:2px solid #a37a7a;border-radius:8px;background:#fff;color:#33060f}
+#est{display:block;margin-top:6px;font-weight:500;line-height:1.25}
 #err{color:#a80f2b;font-weight:700}
 .chk{display:flex!important;align-items:center;gap:10px;min-height:44px}.chk input{width:22px;height:22px}
 </style>
@@ -142,7 +143,7 @@ select{width:100%;min-height:44px;font-size:16px;padding:8px;border:2px solid #a
     <label>Players<input id="fN" type="number" min="2" max="60"></label>
     <label>Buy-in (£)<input id="fB" type="number" min="0" step="any"></label>
     <label>Starting chips<input id="fC" type="number" min="1"></label>
-    <label>Minutes per level<input id="fM" type="number" min="1" max="120"></label>
+    <label>Minutes per level<input id="fM" type="number" min="1" max="120" aria-describedby="est"><span id="est" aria-live="polite"></span></label>
   </div>
   <label class="chk"><input id="fS" type="checkbox">Sound at one minute left and at each new level</label>
   <label>Blinds, one level per line<textarea id="fL" spellcheck="false"></textarea></label>
@@ -318,6 +319,21 @@ function tick(){
 $('fR').innerHTML=Object.keys(TONES).map(k=>'<option>'+k).join('');
 $('hands').innerHTML=HANDS.map(([n,c])=>{const[a,b]=c.split('.').map(x=>x.split(' ').filter(Boolean));return `<li>${n}<svg viewBox="0 0 218 58" aria-hidden="true">${[...a,...b].map((x,i)=>card(x,i,i>=a.length)).join('')}</svg></li>`}).join('');
 $('cs').innerHTML=[0,1,2,3,4,5].map(i=>`<div><input id="cv${i}" type="number" min="1" aria-label="Chip ${i+1} value" placeholder="Value"><select id="cc${i}" aria-label="Chip ${i+1} colour">${Object.keys(COL).map(k=>'<option>'+k).join('')}</select></div>`).join('');
+// Home games usually end around when all the chips in play add up to 30 big blinds. Assumes one rebuy for every two players, or the real number if higher.
+function gameLength(rows,n,chips,mins,re){
+  const total=(n+Math.max(re,Math.round(n/2)))*chips;let t=0;
+  for(const x of rows){const m=x.mins||mins;if(!x.brk&&total/x.bb<=30)return t+m/2;t+=m}
+  return t;
+}
+function estimate(){
+  let out='';
+  try{
+    const n=+$('fN').value,c=+$('fC').value,m=+$('fM').value,rows=parse($('fL').value);
+    if(n>1&&c>0&&m>0&&rows.some(x=>!x.brk)){const q=Math.max(15,Math.round(gameLength(rows,n,c,m,S.re)/15)*15),h=Math.floor(q/60),k=q%60;out='Game: about '+[h?h+'h':'',k?k+'m':''].filter(Boolean).join(' ')}
+  }catch{}
+  $('est').textContent=out;
+}
+for(const i of['fN','fC','fM','fL'])$(i).addEventListener('input',estimate);
 const wake=()=>{seen=Date.now();document.body.classList.remove('idle');};
 const full=()=>{try{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())?.catch(()=>{})}catch{}};
 const bump=(k,d,max)=>{S[k]=Math.max(0,Math.min(max,S[k]+d));save();draw()};
@@ -326,7 +342,7 @@ on('go',toggle);on('prev',()=>go(S.i-1));on('skip',()=>go(S.i+1));
 on('less',()=>{setLeft(Math.max(1000,left()-6e4));save();draw()});on('more',()=>{setLeft(left()+6e4);save();draw()});
 on('full',full);
 on('pm',()=>bump('out',1,S.n-1));on('pp',()=>bump('out',-1,S.n-1));on('rp',()=>bump('re',1,999));on('rm',()=>bump('re',-1,999));
-on('setb',()=>{$('fT').value=S.title||'';$('fN').value=S.n;$('fB').value=S.buy;$('fC').value=S.chips;$('fM').value=S.mins;$('fS').checked=S.sound;$('fH').checked=!!S.hands;$('fR').value=tone();$('fL').value=S.text;const cs=chipset();for(let i=0;i<6;i++){$('cv'+i).value=cs[i]?.[0]||'';$('cc'+i).value=cs[i]?.[1]||'Blue'}$('err').textContent='';$('reset').textContent='Restart tournament';$('dlg').showModal()});
+on('setb',()=>{$('fT').value=S.title||'';$('fN').value=S.n;$('fB').value=S.buy;$('fC').value=S.chips;$('fM').value=S.mins;$('fS').checked=S.sound;$('fH').checked=!!S.hands;$('fR').value=tone();$('fL').value=S.text;const cs=chipset();for(let i=0;i<6;i++){$('cv'+i).value=cs[i]?.[0]||'';$('cc'+i).value=cs[i]?.[1]||'Blue'}$('err').textContent='';$('reset').textContent='Restart tournament';estimate();$('dlg').showModal()});
 on('cancel',()=>$('dlg').close());
 on('test',()=>{if(lan){S.sound=$('fS').checked=true;S.tone=$('fR').value;S.ping=Date.now();save();return}audio();const was=S.sound,wt=S.tone;S.sound=true;S.tone=$('fR').value;horn();S.sound=was;S.tone=wt});
 on('save',()=>{
