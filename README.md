@@ -28,7 +28,7 @@ Anyone on the same network can control the clock, so don't forward port 8080 to 
 
 - `index.html`: the TV screen (`/?tv=1`) and the phone remote (`/`)
 - `server.py`: serves the page and the shared game state, Python standard library only
-- `setup.sh`: installs two services, `poker-web` (always on) and `poker-tv` (the TV browser). If a `qk-tv` service exists, `poker-tv` copies its settings, and starting one stops the other.
+- `setup.sh`: installs two services, `poker-web` (always on) and `poker-tv` (the TV browser). If a `qk-tv` service exists, `poker-tv` copies its settings, and starting one stops the other. Both get an invisible mouse pointer, through `zz-no-pointer.conf`.
 - `poker.sh`: the launcher
 
 ## Look and feel
