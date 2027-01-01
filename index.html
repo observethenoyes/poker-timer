@@ -39,7 +39,10 @@ button:disabled{opacity:.4;cursor:default}
 #blinds span,.stat span{color:var(--soft)}
 #breakmsg{font-size:clamp(34px,5vw,100px);margin:2vh 0}
 #next{font-size:clamp(20px,2.3vw,46px);font-weight:700}
-@media(max-width:700px){#main{grid-template-columns:minmax(0,1fr);padding:16px;gap:16px}#chip{max-height:42vh}#blinds{gap:24px}#blinds b{font-size:11.5vw}}
+#chips{display:flex;gap:1.3vw;margin-top:3vh}#chips:empty{display:none}
+#chips svg{width:min(7vw,13vh);height:auto;overflow:visible}
+#chips text{font-family:"Alfa Slab One",Rockwell,Georgia,serif;text-anchor:middle}
+@media(max-width:700px){#chips{display:none}#main{grid-template-columns:minmax(0,1fr);padding:16px;gap:16px}#chip{max-height:42vh}#blinds{gap:24px}#blinds b{font-size:11.5vw}}
 </style>
 <div id="app">
 <header id="top"><p id="name" class="slab"></p><time id="time"></time></header>
@@ -59,6 +62,7 @@ button:disabled{opacity:.4;cursor:default}
     <div id="blinds"><div><b id="sb" class="slab"></b><span>Small blind</span></div><div><b id="bb" class="slab"></b><span>Big blind</span></div></div>
     <p id="breakmsg" class="slab" hidden></p>
     <p id="next"></p>
+    <div id="chips" role="img" aria-label="What each chip is worth"></div>
   </section>
 </main>
 <style>
@@ -114,6 +118,8 @@ textarea{height:250px;font-family:monospace;resize:vertical}
 dialog button{border-color:#33060f}
 dialog :focus-visible{outline-color:#c81e3a}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+#cs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 16px;margin-top:8px}#cs div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+select{width:100%;min-height:44px;font-size:16px;padding:8px;border:2px solid #a37a7a;border-radius:8px;background:#fff;color:#33060f}
 #err{color:#a80f2b;font-weight:700}
 .chk{display:flex!important;align-items:center;gap:10px;min-height:44px}.chk input{width:22px;height:22px}
 </style>
@@ -128,7 +134,9 @@ dialog :focus-visible{outline-color:#c81e3a}
   </div>
   <label class="chk"><input id="fS" type="checkbox">Sound at one minute left and at each new level</label>
   <label>Blinds, one level per line<textarea id="fL" spellcheck="false"></textarea></label>
-  <p>For a break, write “break”, the minutes, then an optional message. Rebuys close at the first break.</p>
+  <p>For a break, write “break”, the minutes, then an optional message. Rebuys close when the first break ends.</p>
+  <p style="margin-top:14px"><b>Chip values on the TV</b><br>Match these to your own chips. Leave a value empty to hide it.</p>
+  <div id="cs"></div>
   <p id="err" role="alert"></p>
   <div class="row"><button id="save" class="go">Save</button><button id="cancel">Cancel</button><button id="test">Test sound</button><button id="reset">Restart tournament</button></div>
 </dialog>
@@ -139,7 +147,7 @@ const DEF=`25/50
 50/100
 75/150
 100/200
-break 10 Rebuys are closed
+break 10 Last chance to rebuy
 150/300
 200/400
 300/600
@@ -151,7 +159,11 @@ break 10 Swap 25s and 100s for bigger chips
 2000/4000
 3000/6000
 5000/10000`;
-let S={n:6,buy:10,chips:5000,mins:20,sound:innerWidth>700,text:DEF,title:'',i:0,left:20*6e4,end:null,out:0,re:0};
+let S={n:6,buy:10,chips:5000,mins:20,sound:innerWidth>700,text:DEF,title:'',set:[[25,'Green'],[100,'Black'],[500,'Purple'],[1000,'Yellow']],i:0,left:20*6e4,end:null,out:0,re:0};
+// name: [chip, edge spots, number]
+const COL={White:['#f4f1ea','#2b4c9b','#1d1d22'],Red:['#c81e3a','#fff','#fff'],Blue:['#1f56b5','#fff','#fff'],Green:['#16803f','#fff','#fff'],Black:['#1d1d22','#fff','#fff'],Purple:['#6b2fa0','#fff','#fff'],Yellow:['#f5c518','#fff','#2b1b00'],Orange:['#e8701a','#fff','#2b1000'],Pink:['#ec7fae','#fff','#3a0820'],Grey:['#85878d','#fff','#111'],Brown:['#70452a','#fff','#fff']};
+const chipset=()=>(Array.isArray(S.set)?S.set:[]).filter(c=>Array.isArray(c)&&+c[0]>0).slice(0,6).map(c=>[+c[0],Object.hasOwn(COL,c[1])?c[1]:'Grey']).sort((a,b)=>a[0]-b[0]);
+const chip=([v,n])=>{const[c,e,t]=COL[n],x=f(v);return `<svg viewBox="0 0 100 100"><ellipse cx="51" cy="55" rx="49" ry="48" fill="#0006"/><circle cx="50" cy="50" r="49" fill="${c}"/><circle cx="50" cy="50" r="43" fill="none" stroke="${e}" stroke-width="12" pathLength="60" stroke-dasharray="4 6" stroke-dashoffset="2"/><circle cx="50" cy="50" r="48.2" fill="none" stroke="#0005" stroke-width="1.6"/><circle cx="50" cy="50" r="36" fill="${c}"/><circle cx="50" cy="50" r="36" fill="none" stroke="#0004" stroke-width="1.5"/><circle cx="50" cy="50" r="32.5" fill="none" stroke="${t}" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="2.4 2.4"/><path d="M50 1A49 49 0 0 1 99 50H95A45 45 0 0 0 50 5 45 45 0 0 0 5 50H1A49 49 0 0 1 50 1" fill="#fff" opacity=".28"/><text x="50" y="${50+.36*Math.min(27,92/x.length)}" font-size="${Math.min(27,92/x.length)}" fill="${t}">${x}</text></svg>`};
 let L=[],ac=null,lock=null,armed=0,seen=Date.now();
 const parse=t=>t.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{
   let m=x.match(/^break\s+(\d+)\s*(.*)$/i);
@@ -160,6 +172,8 @@ const parse=t=>t.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{
   if(m&&+m[2]>0)return{sb:+m[1],bb:+m[2]};
   throw Error('Can’t read this line: '+x);
 });
+// Games saved before rebuys ran through the break still hold the old message
+const fresh=o=>o&&typeof o.text==='string'?{...o,text:o.text.replace('Rebuys are closed','Last chance to rebuy')}:o;
 const dur=i=>(L[i].mins||S.mins)*6e4;
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 // Live link: one shared document. Only a person's action is sent; each screen runs the clock itself from the shared end time.
@@ -179,6 +193,7 @@ async function push(){
 }
 const save=()=>{S.rv=Date.now()+'-'+Math.random().toString(36).slice(2,7);keep();push()};
 function take(o){
+  o=fresh(o);
   if(!o||o.rv===S.rv||busy)return;
   const was=S.end,ping=S.ping;
   try{const nl=parse(o.text);if(!nl.length)return;L=nl}catch{return}
@@ -231,14 +246,15 @@ function draw(){
   if(!l.brk){$('sb').textContent=f(l.sb);$('bb').textContent=f(l.bb)}
   $('next').textContent=nx?(nx.brk?'Next: '+nx.mins+' minute break':'Next: '+label(nx)):'Final level, blinds stay here';
   $('go').textContent=S.end?'Pause':'Start';$('state').textContent=S.end?(l.brk?'On a break':'Blinds up in'):'Paused';
-  const fb=L.findIndex(x=>x.brk),open=fb<0||S.i<fb,alive=S.n-S.out;
+  const fb=L.findIndex(x=>x.brk),open=fb<0||S.i<=fb,alive=S.n-S.out;
   $('pl').textContent=alive+' / '+S.n;$('pm').disabled=alive<=1;$('pp').disabled=S.out<=0;
-  $('rl').textContent=open?'Rebuys, open':'Rebuys, closed';$('rb').textContent=S.re;$('rp').disabled=!open;$('rm').disabled=S.re<=0;
+  $('rl').textContent=open?(S.i===fb?'Rebuys, last chance':'Rebuys, open'):'Rebuys, closed';$('rb').textContent=S.re;$('rp').disabled=!open;$('rm').disabled=S.re<=0;
   const avg=Math.round((S.n+S.re)*S.chips/alive),ref=l.brk?(nx&&!nx.brk?nx:null):l;
   $('av').textContent=f(avg);$('avb').textContent=ref?Math.round(avg/ref.bb)+' big blinds':'';
   const pot=(S.n+S.re)*S.buy;$('pot').textContent=money(pot);
   $('pz').textContent=prizes(pot).map((x,i)=>['1st ','2nd ','3rd '][i]+money(x)).join(', ');
   $('strip').innerHTML=L.map((x,i)=>`<div class="${x.brk?'b ':''}${i<S.i?'done':i===S.i?'now':''}">${x.brk?'Break':x.sb+'<br>'+x.bb}</div>`).join('');
+  const cs=chipset(),ch=cs.map(chip).join('');if($('chips').dataset.k!==JSON.stringify(cs)){$('chips').dataset.k=JSON.stringify(cs);$('chips').innerHTML=ch}
   const st=$('strip'),now=st.children[S.i];if(st.scrollWidth>st.clientWidth)st.scrollLeft=now.offsetLeft-st.clientWidth/2;
   tick();
 }
@@ -259,6 +275,7 @@ function tick(){
   if(s>60)armed=1;else if(armed&&S.end){armed=0;warn()}
   document.body.classList.toggle('idle',!!S.end&&innerWidth>900&&!$('dlg').open&&Date.now()-seen>6000);
 }
+$('cs').innerHTML=[0,1,2,3,4,5].map(i=>`<div><input id="cv${i}" type="number" min="1" aria-label="Chip ${i+1} value" placeholder="Value"><select id="cc${i}" aria-label="Chip ${i+1} colour">${Object.keys(COL).map(k=>'<option>'+k).join('')}</select></div>`).join('');
 const wake=()=>{seen=Date.now();document.body.classList.remove('idle');};
 const full=()=>{try{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())?.catch(()=>{})}catch{}};
 const bump=(k,d,max)=>{S[k]=Math.max(0,Math.min(max,S[k]+d));save();draw()};
@@ -267,7 +284,7 @@ on('go',toggle);on('prev',()=>go(S.i-1));on('skip',()=>go(S.i+1));
 on('less',()=>{setLeft(Math.max(1000,left()-6e4));save();draw()});on('more',()=>{setLeft(left()+6e4);save();draw()});
 on('full',full);
 on('pm',()=>bump('out',1,S.n-1));on('pp',()=>bump('out',-1,S.n-1));on('rp',()=>bump('re',1,999));on('rm',()=>bump('re',-1,999));
-on('setb',()=>{$('fT').value=S.title||'';$('fN').value=S.n;$('fB').value=S.buy;$('fC').value=S.chips;$('fM').value=S.mins;$('fS').checked=S.sound;$('fL').value=S.text;$('err').textContent='';$('reset').textContent='Restart tournament';$('dlg').showModal()});
+on('setb',()=>{$('fT').value=S.title||'';$('fN').value=S.n;$('fB').value=S.buy;$('fC').value=S.chips;$('fM').value=S.mins;$('fS').checked=S.sound;$('fL').value=S.text;const cs=chipset();for(let i=0;i<6;i++){$('cv'+i).value=cs[i]?.[0]||'';$('cc'+i).value=cs[i]?.[1]||'Blue'}$('err').textContent='';$('reset').textContent='Restart tournament';$('dlg').showModal()});
 on('cancel',()=>$('dlg').close());
 on('test',()=>{if(lan){S.sound=$('fS').checked=true;S.ping=Date.now();save();return}audio();const was=S.sound;S.sound=true;horn();S.sound=was});
 on('save',()=>{
@@ -275,8 +292,9 @@ on('save',()=>{
     const t=$('fL').value,nl=parse(t),n=+$('fN').value,b=+$('fB').value,c=+$('fC').value,m=+$('fM').value;
     if(!nl.some(x=>!x.brk))throw Error('Add at least one blind level.');
     if(!(Number.isInteger(n)&&n>1&&b>=0&&c>0&&m>0))throw Error('Check the four numbers at the top.');
+    const set=[];for(let i=0;i<6;i++){const v=$('cv'+i).value;if(v){if(!(+v>0&&Number.isInteger(+v)))throw Error('Chip values must be whole numbers.');set.push([+v,$('cc'+i).value])}}
     const used=dur(S.i)-left();
-    Object.assign(S,{title:$('fT').value.trim(),text:t,n,buy:b,chips:c,mins:m,sound:$('fS').checked,out:Math.min(S.out,n-1)});
+    Object.assign(S,{set,title:$('fT').value.trim(),text:t,n,buy:b,chips:c,mins:m,sound:$('fS').checked,out:Math.min(S.out,n-1)});
     L=nl;S.i=Math.min(S.i,L.length-1);setLeft(Math.max(1000,dur(S.i)-used));
     save();$('dlg').close();draw();
   }catch(e){$('err').textContent=e.message}
@@ -289,7 +307,7 @@ document.addEventListener('visibilitychange',awake);
 const start=d=>{
   let o=d&&d.text?d:null;
   if(!o)try{o=JSON.parse(localStorage.getItem(KEY))}catch{}
-  if(o)Object.assign(S,o);
+  if(o)Object.assign(S,fresh(o));
   try{L=parse(S.text)}catch{S.text=DEF;L=parse(DEF)}
   if(!L.length){S.text=DEF;L=parse(DEF)}
   S.i=Math.min(S.i,L.length-1);
