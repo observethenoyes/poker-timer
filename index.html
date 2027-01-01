@@ -24,9 +24,12 @@ button:disabled{opacity:.4;cursor:default}
 </head>
 <body>
 <style>
-#app{min-height:100%;display:grid;grid-template-rows:1fr auto auto auto}
+#app{min-height:100%;display:grid;grid-template-rows:auto 1fr auto auto auto}
 #main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:4vw;align-items:center;padding:2.5vh 4vw 1.5vh}
-#chip{display:block;width:100%;max-height:60vh}
+#top{display:grid;grid-template-columns:1fr auto 1fr;gap:2vw;align-items:center;padding:2vh 4vw 0;min-height:7vh}
+#name{grid-column:2;font-size:clamp(20px,2.1vw,44px);text-align:center;overflow-wrap:anywhere}
+#time{grid-column:3;justify-self:end;font-size:clamp(20px,2.3vw,48px);font-weight:700;line-height:1;white-space:nowrap}
+#chip{display:block;width:100%;max-height:56vh}
 #chip text{font-family:"Alfa Slab One",Rockwell,Georgia,serif;fill:var(--ink);text-anchor:middle}
 #ring{transition:stroke-dashoffset .3s linear}
 .last #clock{fill:var(--hot)}
@@ -39,6 +42,7 @@ button:disabled{opacity:.4;cursor:default}
 @media(max-width:700px){#main{grid-template-columns:minmax(0,1fr);padding:16px;gap:16px}#chip{max-height:42vh}#blinds{gap:24px}#blinds b{font-size:11.5vw}}
 </style>
 <div id="app">
+<header id="top"><p id="name" class="slab"></p><time id="time"></time></header>
 <main id="main">
   <svg id="chip" viewBox="0 0 400 400" role="img" aria-label="Time left in this level">
     <circle cx="200" cy="206" r="192" fill="var(--deep)"/>
@@ -85,7 +89,7 @@ body.tv{cursor:none}.tv *,.tv{transition:none!important}
 .tv #bar button,.tv .stat button{display:none}.tv.run #link{visibility:hidden}.tv #link{font-size:1.1em;color:var(--ink)}
 .idle #bar:focus-within{opacity:1}
 .stat b{white-space:nowrap}
-@media(max-width:700px){#app{display:flex;flex-direction:column}#main{order:1}#bar{order:2;padding:0 16px 16px}#stats{order:3}#strip{order:4}#chip{max-height:27vh}.stat div b{font-size:1.35em}}
+@media(max-width:700px){#app{display:flex;flex-direction:column}#top{display:block;min-height:0;padding:12px 16px 0}#top:has(#name:empty),#time{display:none}#main{order:1}#bar{order:2;padding:0 16px 16px}#stats{order:3}#strip{order:4}#chip{max-height:27vh}.stat div b{font-size:1.35em}}
 </style>
 <div id="strip" aria-label="Blind schedule"></div>
 <nav id="bar">
@@ -115,6 +119,7 @@ dialog :focus-visible{outline-color:#c81e3a}
 </style>
 <dialog id="dlg" aria-labelledby="dt">
   <h2 id="dt" class="slab">Settings</h2>
+  <label style="margin-bottom:12px">Title on the TV<input id="fT" type="text" maxlength="40" autocomplete="off" placeholder="Leave empty for none"></label>
   <div class="f">
     <label>Players<input id="fN" type="number" min="2" max="60"></label>
     <label>Buy-in (£)<input id="fB" type="number" min="0" step="any"></label>
@@ -146,7 +151,7 @@ break 10 Swap 25s and 100s for bigger chips
 2000/4000
 3000/6000
 5000/10000`;
-let S={n:6,buy:10,chips:5000,mins:20,sound:innerWidth>700,text:DEF,i:0,left:20*6e4,end:null,out:0,re:0};
+let S={n:6,buy:10,chips:5000,mins:20,sound:innerWidth>700,text:DEF,title:'',i:0,left:20*6e4,end:null,out:0,re:0};
 let L=[],ac=null,lock=null,armed=0,seen=Date.now();
 const parse=t=>t.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{
   let m=x.match(/^break\s+(\d+)\s*(.*)$/i);
@@ -219,6 +224,7 @@ const label=l=>l.brk?'Break':f(l.sb)+' / '+f(l.bb);
 function draw(){
   const l=L[S.i],nx=L[S.i+1],num=L.slice(0,S.i+1).filter(x=>!x.brk).length;
   document.body.classList.toggle('break',!!l.brk);
+  $('name').textContent=S.title||'';
   $('lvl').textContent=l.brk?'Break':'Level '+num;
   $('blinds').hidden=!!l.brk;$('blinds').style.display=l.brk?'none':'';
   $('breakmsg').hidden=!l.brk;$('breakmsg').textContent=l.msg||'';
@@ -237,6 +243,8 @@ function draw(){
   tick();
 }
 function tick(){
+  const d=new Date(now()),hm=(d.getHours()%12||12)+':'+String(d.getMinutes()).padStart(2,'0')+(d.getHours()<12?' am':' pm');
+  if($('time').textContent!==hm)$('time').textContent=hm;
   let ms=left();
   if(S.end&&ms<=0){
     while(ms<=0&&S.i<L.length-1){S.i++;ms+=dur(S.i)}
@@ -259,7 +267,7 @@ on('go',toggle);on('prev',()=>go(S.i-1));on('skip',()=>go(S.i+1));
 on('less',()=>{setLeft(Math.max(1000,left()-6e4));save();draw()});on('more',()=>{setLeft(left()+6e4);save();draw()});
 on('full',full);
 on('pm',()=>bump('out',1,S.n-1));on('pp',()=>bump('out',-1,S.n-1));on('rp',()=>bump('re',1,999));on('rm',()=>bump('re',-1,999));
-on('setb',()=>{$('fN').value=S.n;$('fB').value=S.buy;$('fC').value=S.chips;$('fM').value=S.mins;$('fS').checked=S.sound;$('fL').value=S.text;$('err').textContent='';$('reset').textContent='Restart tournament';$('dlg').showModal()});
+on('setb',()=>{$('fT').value=S.title||'';$('fN').value=S.n;$('fB').value=S.buy;$('fC').value=S.chips;$('fM').value=S.mins;$('fS').checked=S.sound;$('fL').value=S.text;$('err').textContent='';$('reset').textContent='Restart tournament';$('dlg').showModal()});
 on('cancel',()=>$('dlg').close());
 on('test',()=>{if(lan){S.sound=$('fS').checked=true;S.ping=Date.now();save();return}audio();const was=S.sound;S.sound=true;horn();S.sound=was});
 on('save',()=>{
@@ -268,7 +276,7 @@ on('save',()=>{
     if(!nl.some(x=>!x.brk))throw Error('Add at least one blind level.');
     if(!(Number.isInteger(n)&&n>1&&b>=0&&c>0&&m>0))throw Error('Check the four numbers at the top.');
     const used=dur(S.i)-left();
-    Object.assign(S,{text:t,n,buy:b,chips:c,mins:m,sound:$('fS').checked,out:Math.min(S.out,n-1)});
+    Object.assign(S,{title:$('fT').value.trim(),text:t,n,buy:b,chips:c,mins:m,sound:$('fS').checked,out:Math.min(S.out,n-1)});
     L=nl;S.i=Math.min(S.i,L.length-1);setLeft(Math.max(1000,dur(S.i)-used));
     save();$('dlg').close();draw();
   }catch(e){$('err').textContent=e.message}
