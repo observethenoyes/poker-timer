@@ -99,7 +99,10 @@ button:disabled{opacity:.4;cursor:default}
 .idle #bar{opacity:0;pointer-events:none}
 .idle{cursor:none}
 body.tv{cursor:none}.tv *,.tv{transition:none!important}
-.tv #bar button,.tv .stat button{display:none}.tv.run #link{visibility:hidden}.tv #link{font-size:1.1em;color:var(--ink)}
+.tv #bar,.tv .stat button{display:none}.tv.run #link{visibility:hidden}.tv #link{grid-column:1;grid-row:1;text-align:left;font-size:clamp(14px,1.35vw,30px);line-height:1.2;color:var(--ink)}
+.tv #name,.tv #time{grid-row:1}.tv #top{grid-template-columns:minmax(18vw,1fr) minmax(0,auto) minmax(18vw,1fr)}#name.long{font-size:clamp(16px,1.45vw,30px)}
+.tv #chip{max-height:60vh}.tv #stats{padding-block:2vh}.tv #strip{padding-block:1.8vh 2.6vh}.tv #strip div{padding-block:.55em;font-size:clamp(13px,1.2vw,26px)}
+.tv #hands svg{height:5.2vh}.tv #hands li{font-size:clamp(13px,min(1.65vw,3vh),42px)}
 .idle #bar:focus-within{opacity:1}
 .stat b{white-space:nowrap}
 @media(max-width:700px){#app{display:flex;flex-direction:column}#top{display:block;min-height:0;padding:12px 16px 0}#top:has(#name:empty),#time{display:none}#main{order:1}#bar{order:2;padding:0 16px 16px}#stats{order:3}#strip{order:4}#chip{max-height:27vh}.stat div b{font-size:1.35em}}
@@ -192,7 +195,7 @@ const dur=i=>(L[i].mins||S.mins)*6e4;
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 // Live link: one shared document. Only a person's action is sent; each screen runs the clock itself from the shared end time.
 const TV=new URLSearchParams(location.search).has('tv'),lan=!window.claude&&location.protocol==='http:';
-if(TV)document.body.classList.add('tv');
+if(TV){document.body.classList.add('tv');$('top').prepend($('link'))}
 if(lan)S.sound=true;
 let live=false,off=0,sent=0,shown='';const now=()=>Date.now()+off;
 let doc=null,linked=false,busy=false,dirty=false;
@@ -253,7 +256,7 @@ const label=l=>l.brk?'Break':f(l.sb)+' / '+f(l.bb);
 function draw(){
   const l=L[S.i],nx=L[S.i+1],num=L.slice(0,S.i+1).filter(x=>!x.brk).length;
   document.body.classList.toggle('break',!!l.brk);
-  $('name').textContent=S.title||'';
+  $('name').textContent=S.title||'';$('name').classList.toggle('long',(S.title||'').length>26);
   $('lvl').textContent=l.brk?'Break':'Level '+num;
   $('blinds').hidden=!!l.brk;$('blinds').style.display=l.brk?'none':'';
   $('breakmsg').hidden=!l.brk;$('breakmsg').textContent=l.msg||'';
