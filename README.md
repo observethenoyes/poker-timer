@@ -20,7 +20,7 @@ bash ~/poker-timer/setup.sh
 ~/poker.sh off      # take it off the TV
 ```
 
-Open the printed address on your phone to start, pause, skip levels, track players and rebuys, and change the blinds. You can also set a title for the TV in Settings. The game and the title are saved only in `state.json` on the Pi, which git ignores and updates leave alone.
+Open the printed address on your phone to start, pause, skip levels, track players and rebuys, and change the blinds. In Settings you can also set a title for the TV and match the chip values and colours to your own set. The game and the title are saved only in `state.json` on the Pi, which git ignores and updates leave alone.
 
 Anyone on the same network can control the clock, so don't forward port 8080 to the internet.
 
