@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Poker night timer</title>
+<meta name="claude:search" content="A poker tournament clock for a TV. It counts down each blind level inside a large poker chip, shows current and next blinds, breaks, players left, rebuys, average stack, pot and prizes. A phone or second screen open on the same page works as a live remote. The host starts, pauses, skips levels and edits the blind structure. Deep claret with ivory and yellow. Also known as a blinds timer or home game tournament clock.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Barlow+Semi+Condensed:wght@500;700&display=swap">
+<style>
+:root{--bg:#4b0b1b;--deep:#33060f;--ink:#fbf3e4;--soft:#e3bfc0;--hot:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:500 clamp(16px,1.5vw,30px)/1.35 "Barlow Semi Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;transition:background .6s}
+body.break{--bg:#0d3f55;--deep:#072a3a;--soft:#b5d6e0}
+h1,h2,p{margin:0}
+.slab{font-family:"Alfa Slab One",Rockwell,Georgia,serif;font-weight:400;line-height:1}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;min-width:44px;padding:.35em .9em;border:2px solid var(--soft);border-radius:99px;background:transparent;font-weight:700;cursor:pointer}
+button.go{background:var(--hot);border-color:var(--hot);color:#2b0710}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:4px solid var(--hot);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{min-height:100%;display:grid;grid-template-rows:1fr auto auto auto}
+#main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:4vw;align-items:center;padding:2.5vh 4vw 1.5vh}
+#chip{display:block;width:100%;max-height:60vh}
+#chip text{font-family:"Alfa Slab One",Rockwell,Georgia,serif;fill:var(--ink);text-anchor:middle}
+#ring{transition:stroke-dashoffset .3s linear}
+.last #clock{fill:var(--hot)}
+#lvl{font-size:clamp(26px,3.4vw,68px)}
+#blinds{display:flex;gap:4vw;margin:2vh 0}
+#blinds b{display:block;font-size:clamp(46px,min(6.8vw,20vh),200px);white-space:nowrap}
+#blinds span,.stat span{color:var(--soft)}
+#breakmsg{font-size:clamp(34px,5vw,100px);margin:2vh 0}
+#next{font-size:clamp(20px,2.3vw,46px);font-weight:700}
+@media(max-width:700px){#main{grid-template-columns:minmax(0,1fr);padding:16px;gap:16px}#chip{max-height:42vh}#blinds{gap:24px}#blinds b{font-size:11.5vw}}
+</style>
+<div id="app">
+<main id="main">
+  <svg id="chip" viewBox="0 0 400 400" role="img" aria-label="Time left in this level">
+    <circle cx="200" cy="206" r="192" fill="var(--deep)"/>
+    <circle cx="200" cy="200" r="192" fill="#c81e3a"/>
+    <circle cx="200" cy="200" r="174" fill="none" stroke="#fbf3e4" stroke-width="36" pathLength="80" stroke-dasharray="4 6"/>
+    <circle cx="200" cy="200" r="154" fill="var(--deep)"/>
+    <circle cx="200" cy="200" r="143" fill="none" stroke="#ffffff2b" stroke-width="10"/>
+    <circle id="ring" cx="200" cy="200" r="143" fill="none" stroke="var(--hot)" stroke-width="10" pathLength="100" stroke-dasharray="100" transform="rotate(-90 200 200)"/>
+    <text id="clock" x="200" y="226" font-size="78">20:00</text>
+    <text id="state" x="200" y="272" font-size="20">Paused</text>
+  </svg>
+  <section>
+    <h1 id="lvl" class="slab">Level 1</h1>
+    <div id="blinds"><div><b id="sb" class="slab"></b><span>Small blind</span></div><div><b id="bb" class="slab"></b><span>Big blind</span></div></div>
+    <p id="breakmsg" class="slab" hidden></p>
+    <p id="next"></p>
+  </section>
+</main>
+<style>
+#stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3vw;padding:1.6vh 4vw;background:var(--deep)}
+.stat b{font-size:1.9em;font-weight:400;display:block}
+.stat div{display:flex;align-items:center;gap:.5em}
+.stat button{padding:0;width:44px;font-size:22px;line-height:1}
+@media(max-width:700px){#stats{grid-template-columns:1fr 1fr;padding:16px}}
+</style>
+<section id="stats" aria-label="Tournament">
+  <div class="stat"><span>Players left</span><div><button id="pm" aria-label="Player out">−</button><b id="pl" class="slab"></b><button id="pp" aria-label="Put player back">+</button></div></div>
+  <div class="stat"><span id="rl">Rebuys</span><div><button id="rm" aria-label="Remove a rebuy">−</button><b id="rb" class="slab"></b><button id="rp" aria-label="Add a rebuy">+</button></div></div>
+  <div class="stat"><span>Average stack</span><b id="av" class="slab"></b><span id="avb"></span></div>
+  <div class="stat"><span>Pot</span><b id="pot" class="slab"></b><span id="pz"></span></div>
+</section>
+<style>
+#strip{display:flex;gap:4px;padding:1.4vh 4vw}
+#strip div{flex:1;padding:.4em .2em;text-align:center;border-radius:6px;background:var(--deep);color:var(--soft);font-size:clamp(13px,1.05vw,22px);line-height:1.15;white-space:nowrap}
+#strip div.b{background:#0d6078;color:#fff}
+#strip div.done{opacity:.45}
+#strip div.now{background:var(--hot);color:#2b0710;font-weight:700;opacity:1}
+@media(max-width:900px){#strip{overflow-x:auto;padding-inline:16px}#strip div{flex:none;padding-inline:.8em}}
+#link{flex-basis:100%;text-align:center;font-size:max(14px,.75em);color:var(--soft)}
+#bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:0 4vw 2vh;transition:opacity .4s}
+.idle #bar{opacity:0;pointer-events:none}
+.idle{cursor:none}
+body.tv{cursor:none}.tv *,.tv{transition:none!important}
+.tv #bar button,.tv .stat button{display:none}.tv.run #link{visibility:hidden}.tv #link{font-size:1.1em;color:var(--ink)}
+.idle #bar:focus-within{opacity:1}
+.stat b{white-space:nowrap}
+@media(max-width:700px){#app{display:flex;flex-direction:column}#main{order:1}#bar{order:2;padding:0 16px 16px}#stats{order:3}#strip{order:4}#chip{max-height:27vh}.stat div b{font-size:1.35em}}
+</style>
+<div id="strip" aria-label="Blind schedule"></div>
+<nav id="bar">
+  <button id="go" class="go">Start</button>
+  <button id="prev">Previous level</button>
+  <button id="skip">Next level</button>
+  <button id="less">−1 min</button>
+  <button id="more">+1 min</button>
+  <button id="full">Full screen</button>
+  <button id="setb">Settings</button>
+  <p id="link" role="status">This device only</p>
+</nav>
+</div>
+<style>
+dialog{width:min(680px,calc(100vw - 32px));max-height:92vh;overflow:auto;border:0;border-radius:18px;padding:24px;background:#fbf3e4;color:#33060f;color-scheme:light;font-size:17px}
+dialog::backdrop{background:#000a}
+dialog h2{font-size:28px;margin-bottom:14px}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+dialog label{display:block;font-weight:700}
+dialog input:not([type=checkbox]),textarea{width:100%;font-size:16px;padding:10px;border:2px solid #a37a7a;border-radius:8px;background:#fff}
+textarea{height:250px;font-family:monospace;resize:vertical}
+dialog button{border-color:#33060f}
+dialog :focus-visible{outline-color:#c81e3a}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+#err{color:#a80f2b;font-weight:700}
+.chk{display:flex!important;align-items:center;gap:10px;min-height:44px}.chk input{width:22px;height:22px}
+</style>
+<dialog id="dlg" aria-labelledby="dt">
+  <h2 id="dt" class="slab">Settings</h2>
+  <div class="f">
+    <label>Players<input id="fN" type="number" min="2" max="60"></label>
+    <label>Buy-in (£)<input id="fB" type="number" min="0" step="any"></label>
+    <label>Starting chips<input id="fC" type="number" min="1"></label>
+    <label>Minutes per level<input id="fM" type="number" min="1" max="120"></label>
+  </div>
+  <label class="chk"><input id="fS" type="checkbox">Sound at one minute left and at each new level</label>
+  <label>Blinds, one level per line<textarea id="fL" spellcheck="false"></textarea></label>
+  <p>For a break, write “break”, the minutes, then an optional message. Rebuys close at the first break.</p>
+  <p id="err" role="alert"></p>
+  <div class="row"><button id="save" class="go">Save</button><button id="cancel">Cancel</button><button id="test">Test sound</button><button id="reset">Restart tournament</button></div>
+</dialog>
+<script>
+{
+const $=i=>document.getElementById(i),KEY='poker-night-v1',f=n=>n.toLocaleString('en-GB');
+const DEF=`25/50
+50/100
+75/150
+100/200
+break 10 Rebuys are closed
+150/300
+200/400
+300/600
+400/800
+break 10 Swap 25s and 100s for bigger chips
+500/1000
+1000/2000
+1500/3000
+2000/4000
+3000/6000
+5000/10000`;
+let S={n:6,buy:10,chips:5000,mins:20,sound:innerWidth>700,text:DEF,i:0,left:20*6e4,end:null,out:0,re:0};
+let L=[],ac=null,lock=null,armed=0,seen=Date.now();
+const parse=t=>t.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{
+  let m=x.match(/^break\s+(\d+)\s*(.*)$/i);
+  if(m&&+m[1]>0)return{brk:true,mins:+m[1],msg:m[2]||'Back soon'};
+  m=x.replace(/,/g,'').match(/^(\d+)\s*\/\s*(\d+)$/);
+  if(m&&+m[2]>0)return{sb:+m[1],bb:+m[2]};
+  throw Error('Can’t read this line: '+x);
+});
+const dur=i=>(L[i].mins||S.mins)*6e4;
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+// Live link: one shared document. Only a person's action is sent; each screen runs the clock itself from the shared end time.
+const TV=new URLSearchParams(location.search).has('tv'),lan=!window.claude&&location.protocol==='http:';
+if(TV)document.body.classList.add('tv');
+if(lan)S.sound=true;
+let live=false,off=0,sent=0,shown='';const now=()=>Date.now()+off;
+let doc=null,linked=false,busy=false,dirty=false;
+const say=t=>$('link').textContent=t;
+async function push(){
+  if(!linked)return;
+  if(busy){dirty=true;return}
+  busy=true;
+  try{do{dirty=false;const{sound,...o}=S;if(lan)o.sound=sound;sent++;await doc.set(o);sent++}while(dirty);say('Linked: open this page on another device to control it')}
+  catch{say('Last change didn’t reach the other screens')}
+  busy=false;
+}
+const save=()=>{S.rv=Date.now()+'-'+Math.random().toString(36).slice(2,7);keep();push()};
+function take(o){
+  if(!o||o.rv===S.rv||busy)return;
+  const was=S.end,ping=S.ping;
+  try{const nl=parse(o.text);if(!nl.length)return;L=nl}catch{return}
+  Object.assign(S,o,lan?{}:{sound:S.sound});if(TV&&live&&o.ping&&o.ping!==ping)horn();live=true;S.i=Math.min(S.i,L.length-1);
+  if(was&&!S.end)lock?.release().catch(()=>{});
+  keep();draw();awake();
+}
+async function lanLink(){
+  const ok=t=>say(TV?'Control from your phone: '+t:'Controlling the TV');
+  doc={set:async o=>{const q=await fetch('/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});if(!q.ok)throw Error('save failed')}};
+  for(;;){
+    try{
+      const n=sent,t=Date.now(),q=await fetch('/state',{cache:'no-store',signal:AbortSignal.timeout(4000)}),j=await q.json();
+      off=j.now-(t+Date.now())/2;
+      if(n===sent&&!busy)take(j.state);
+      live=true;linked=true;ok(j.url);
+    }catch{linked=false;say(TV?'Reconnecting…':'Can’t reach the Pi, retrying…')}
+    await new Promise(z=>setTimeout(z,1000));
+  }
+}
+async function connect(){
+  if(lan)return lanLink();
+  const db=await window.claude?.use?.('db');if(!db)return;
+  doc=db.doc('timer/state');say('Linking to your other devices…');
+  doc.onSnapshot(sn=>{
+    if(sn.metadata?.fromCache&&!linked)return;
+    const first=!linked;linked=true;
+    if(sn.exists)take(sn.data());
+    if(first)say('Linked: open this page on another device to control it');
+  },()=>{linked=false;say('Link lost, reload to reconnect. This device only')});
+}
+const beep=ns=>{if(!S.sound||!ac||(lan&&!TV))return;ns.forEach(([hz,at,len])=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type='triangle';o.frequency.value=hz;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.6,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)})};
+const horn=()=>beep([[523,0,.3],[659,.25,.3],[784,.5,.9]]),warn=()=>beep([[880,0,.2],[880,.3,.2]]);
+const audio=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}};
+const awake=async()=>{try{if(S.end&&!lock&&!document.hidden){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}}catch{}};
+const left=()=>S.end?S.end-now():S.left;
+const setLeft=ms=>{S.left=ms;if(S.end)S.end=now()+ms};
+const go=i=>{S.i=Math.max(0,Math.min(L.length-1,i));setLeft(dur(S.i));save();draw()};
+function toggle(){audio();if(S.end){S.left=Math.max(0,left());S.end=null;lock?.release().catch(()=>{})}else{S.end=now()+S.left;awake()}save();draw()}
+const prizes=p=>{if(S.n>6){const a=Math.round(p*.5),b=Math.round(p*.3);return[a,b,p-a-b]}const a=p>=40?Math.round(p*.65/5)*5:Math.round(p*.65);return[a,p-a]};
+const money=x=>'£'+x.toLocaleString('en-GB',{maximumFractionDigits:2});
+const label=l=>l.brk?'Break':f(l.sb)+' / '+f(l.bb);
+function draw(){
+  const l=L[S.i],nx=L[S.i+1],num=L.slice(0,S.i+1).filter(x=>!x.brk).length;
+  document.body.classList.toggle('break',!!l.brk);
+  $('lvl').textContent=l.brk?'Break':'Level '+num;
+  $('blinds').hidden=!!l.brk;$('blinds').style.display=l.brk?'none':'';
+  $('breakmsg').hidden=!l.brk;$('breakmsg').textContent=l.msg||'';
+  if(!l.brk){$('sb').textContent=f(l.sb);$('bb').textContent=f(l.bb)}
+  $('next').textContent=nx?(nx.brk?'Next: '+nx.mins+' minute break':'Next: '+label(nx)):'Final level, blinds stay here';
+  $('go').textContent=S.end?'Pause':'Start';$('state').textContent=S.end?(l.brk?'On a break':'Blinds up in'):'Paused';
+  const fb=L.findIndex(x=>x.brk),open=fb<0||S.i<fb,alive=S.n-S.out;
+  $('pl').textContent=alive+' / '+S.n;$('pm').disabled=alive<=1;$('pp').disabled=S.out<=0;
+  $('rl').textContent=open?'Rebuys, open':'Rebuys, closed';$('rb').textContent=S.re;$('rp').disabled=!open;$('rm').disabled=S.re<=0;
+  const avg=Math.round((S.n+S.re)*S.chips/alive),ref=l.brk?(nx&&!nx.brk?nx:null):l;
+  $('av').textContent=f(avg);$('avb').textContent=ref?Math.round(avg/ref.bb)+' big blinds':'';
+  const pot=(S.n+S.re)*S.buy;$('pot').textContent=money(pot);
+  $('pz').textContent=prizes(pot).map((x,i)=>['1st ','2nd ','3rd '][i]+money(x)).join(', ');
+  $('strip').innerHTML=L.map((x,i)=>`<div class="${x.brk?'b ':''}${i<S.i?'done':i===S.i?'now':''}">${x.brk?'Break':x.sb+'<br>'+x.bb}</div>`).join('');
+  const st=$('strip'),now=st.children[S.i];if(st.scrollWidth>st.clientWidth)st.scrollLeft=now.offsetLeft-st.clientWidth/2;
+  tick();
+}
+function tick(){
+  let ms=left();
+  if(S.end&&ms<=0){
+    while(ms<=0&&S.i<L.length-1){S.i++;ms+=dur(S.i)}
+    if(ms<=0)ms=dur(S.i);
+    S.end=now()+ms;keep();horn();armed=0;draw();return;
+  }
+  const s=Math.ceil(ms/1000),h=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  document.body.classList.toggle('run',!!S.end);
+  if(shown===h+S.i+S.end)return;shown=h+S.i+S.end;
+  $('clock').textContent=h;$('ring').style.strokeDashoffset=100-Math.min(100,100*ms/dur(S.i));
+  document.body.classList.toggle('last',s<=60);
+  if(s>60)armed=1;else if(armed&&S.end){armed=0;warn()}
+  document.body.classList.toggle('idle',!!S.end&&innerWidth>900&&!$('dlg').open&&Date.now()-seen>6000);
+}
+const wake=()=>{seen=Date.now();document.body.classList.remove('idle');};
+const full=()=>{try{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())?.catch(()=>{})}catch{}};
+const bump=(k,d,max)=>{S[k]=Math.max(0,Math.min(max,S[k]+d));save();draw()};
+const on=(i,fn)=>$(i).addEventListener('click',e=>{fn();if(e.detail)$(i).blur()});
+on('go',toggle);on('prev',()=>go(S.i-1));on('skip',()=>go(S.i+1));
+on('less',()=>{setLeft(Math.max(1000,left()-6e4));save();draw()});on('more',()=>{setLeft(left()+6e4);save();draw()});
+on('full',full);
+on('pm',()=>bump('out',1,S.n-1));on('pp',()=>bump('out',-1,S.n-1));on('rp',()=>bump('re',1,999));on('rm',()=>bump('re',-1,999));
+on('setb',()=>{$('fN').value=S.n;$('fB').value=S.buy;$('fC').value=S.chips;$('fM').value=S.mins;$('fS').checked=S.sound;$('fL').value=S.text;$('err').textContent='';$('reset').textContent='Restart tournament';$('dlg').showModal()});
+on('cancel',()=>$('dlg').close());
+on('test',()=>{if(lan){S.sound=$('fS').checked=true;S.ping=Date.now();save();return}audio();const was=S.sound;S.sound=true;horn();S.sound=was});
+on('save',()=>{
+  try{
+    const t=$('fL').value,nl=parse(t),n=+$('fN').value,b=+$('fB').value,c=+$('fC').value,m=+$('fM').value;
+    if(!nl.some(x=>!x.brk))throw Error('Add at least one blind level.');
+    if(!(Number.isInteger(n)&&n>1&&b>=0&&c>0&&m>0))throw Error('Check the four numbers at the top.');
+    const used=dur(S.i)-left();
+    Object.assign(S,{text:t,n,buy:b,chips:c,mins:m,sound:$('fS').checked,out:Math.min(S.out,n-1)});
+    L=nl;S.i=Math.min(S.i,L.length-1);setLeft(Math.max(1000,dur(S.i)-used));
+    save();$('dlg').close();draw();
+  }catch(e){$('err').textContent=e.message}
+});
+on('reset',()=>{const b=$('reset');if(b.textContent!=='Press again to restart'){b.textContent='Press again to restart';return}S.end=null;S.out=S.re=0;$('dlg').close();go(0)});
+addEventListener('keydown',e=>{wake();if($('dlg').open||e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.target.closest?.('button,input,textarea'))return;const k=e.key.toLowerCase();if(k===' '){e.preventDefault();toggle()}else if(k==='n')go(S.i+1);else if(k==='p')go(S.i-1);else if(k==='f')full()});
+for(const x of['pointermove','pointerdown'])addEventListener(x,wake);
+for(const x of['pointerdown','keydown'])addEventListener(x,audio);
+document.addEventListener('visibilitychange',awake);
+const start=d=>{
+  let o=d&&d.text?d:null;
+  if(!o)try{o=JSON.parse(localStorage.getItem(KEY))}catch{}
+  if(o)Object.assign(S,o);
+  try{L=parse(S.text)}catch{S.text=DEF;L=parse(DEF)}
+  if(!L.length){S.text=DEF;L=parse(DEF)}
+  S.i=Math.min(S.i,L.length-1);
+  if(S.end&&Date.now()-S.end>432e5){S.end=null;S.left=dur(S.i)}
+  draw();awake();setInterval(tick,250);if(TV)audio();connect().catch(()=>{});
+};
+window.claude?.hot?.snapshot(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
